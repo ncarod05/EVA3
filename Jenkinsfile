@@ -11,7 +11,7 @@ pipeline {
             steps {
                 catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
                     sh '''
-                        docker run --rm -v "$PWD:/app" -w /app python:3.11-slim \
+                        docker run --rm --volumes-from $(hostname) -w "$PWD" python:3.11-slim \
                         sh -c "pip install -q pip-audit && pip-audit -r requirements.txt"
                     '''
                 }
@@ -38,14 +38,20 @@ pipeline {
                 catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
                     sh '''
                         sleep 10
-                        mkdir -p zap-reports && chmod 777 zap-reports
-                        docker run --rm -u root \
+                        mkdir -p zap-reports
+                        docker rm -f zap-scan || true
+                        set +e
+                        docker run --name zap-scan -u root \
                           --network container:${CONTAINER_NAME} \
-                          -v "$PWD/zap-reports:/zap/wrk:rw" \
                           ghcr.io/zaproxy/zaproxy:stable \
                           zap-full-scan.py -t http://localhost:5000 \
-                          -r zap-report.html -J zap-report.json \
-                          -m 2 -T 10
+                          -r zap-report.html -J zap-report.json -m 2 -T 10
+                        ZAP_EXIT=$?
+                        set -e
+                        docker cp zap-scan:/zap/wrk/zap-report.html zap-reports/
+                        docker cp zap-scan:/zap/wrk/zap-report.json zap-reports/
+                        docker rm zap-scan
+                        exit $ZAP_EXIT
                     '''
                 }
             }
