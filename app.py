@@ -29,13 +29,12 @@ def get_csrf_token():
     return session['csrf_token']
 
 @app.after_request
-def agregar_cabeceras(resp):
-    resp.headers['X-Frame-Options'] = 'DENY'
-    resp.headers['X-Content-Type-Options'] = 'nosniff'
-    resp.headers['Content-Security-Policy'] = "default-src 'self'"
-    resp.headers['Permissions-Policy'] = 'geolocation=(), microphone=(), camera=()'
-    resp.headers['Cross-Origin-Resource-Policy'] = 'same-origin'
-    return resp
+def set_security_headers(response):
+    """Agrega cabeceras HTTP de seguridad (mitiga Clickjacking, MIME sniffing y XSS)."""
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['X-Frame-Options'] = 'DENY'
+    response.headers['Content-Security-Policy'] = "default-src 'self'"
+    return response
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
