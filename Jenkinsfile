@@ -35,7 +35,24 @@ pipeline {
 
         stage('4. Pruebas Automatizadas (OWASP ZAP)') {
             steps {
-                echo "Etapa lista para que el Integrante 2 integre el escaneo de OWASP ZAP."
+                catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
+                    sh '''
+                        sleep 10
+                        mkdir -p zap-reports && chmod 777 zap-reports
+                        docker run --rm -u root \
+                          --network container:${CONTAINER_NAME} \
+                          -v "$PWD/zap-reports:/zap/wrk:rw" \
+                          ghcr.io/zaproxy/zaproxy:stable \
+                          zap-full-scan.py -t http://localhost:5000 \
+                          -r zap-report.html -J zap-report.json \
+                          -m 2 -T 10
+                    '''
+                }
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'zap-reports/*', allowEmptyArchive: true
+                }
             }
         }
     }
