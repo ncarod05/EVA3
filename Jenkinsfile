@@ -40,9 +40,11 @@ pipeline {
                         sleep 10
                         mkdir -p zap-reports
                         docker rm -f zap-scan || true
+                        docker volume rm -f zap-wrk || true
                         set +e
                         docker run --name zap-scan -u root \
                           --network container:${CONTAINER_NAME} \
+                          -v zap-wrk:/zap/wrk \
                           ghcr.io/zaproxy/zaproxy:stable \
                           zap-full-scan.py -t http://localhost:5000 \
                           -r zap-report.html -J zap-report.json -m 2 -T 10
@@ -51,6 +53,7 @@ pipeline {
                         docker cp zap-scan:/zap/wrk/zap-report.html zap-reports/
                         docker cp zap-scan:/zap/wrk/zap-report.json zap-reports/
                         docker rm zap-scan
+                        docker volume rm zap-wrk
                         exit $ZAP_EXIT
                     '''
                 }
