@@ -9,22 +9,29 @@ pipeline {
     stages {
         stage('1. Auditoría de Dependencias (pip-audit)') {
             steps {
-                catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
-                    sh '''
-                        docker run --rm -v "$PWD:/app" -w /app python:3.11-slim \
-                        sh -c "pip install -q pip-audit && pip-audit -r requirements.txt"
-                    '''
-                }
+                sh '''
+                    docker run --rm -v "$PWD:/app" -w /app python:3.11-slim \
+                    sh -c "pip install -q pip-audit && pip-audit -r requirements.txt"
+                '''
             }
         }
 
-        stage('2. Construcción (Docker Build)') {
+        stage('2. Revisión Estática de Código (Bandit SAST)') {
+            steps {
+                sh '''
+                    docker run --rm -v "$PWD:/app" -w /app python:3.11-slim \
+                    sh -c "pip install -q bandit && bandit -r app.py"
+                '''
+            }
+        }
+
+        stage('3. Construcción (Docker Build)') {
             steps {
                 sh "docker build -t ${IMAGE_NAME}:latest ."
             }
         }
 
-        stage('3. Despliegue (Deploy)') {
+        stage('4. Despliegue (Deploy)') {
             steps {
                 sh """
                     docker rm -f ${CONTAINER_NAME} || true
@@ -33,7 +40,7 @@ pipeline {
             }
         }
 
-        stage('4. Pruebas Automatizadas (OWASP ZAP)') {
+        stage('5. Pruebas Automatizadas (OWASP ZAP)') {
             steps {
                 catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
                     sh '''
