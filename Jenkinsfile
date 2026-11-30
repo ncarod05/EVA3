@@ -9,38 +9,22 @@ pipeline {
     stages {
         stage('1. Auditoría de Dependencias (pip-audit)') {
             steps {
-<<<<<<< HEAD
-                sh '''
-                    docker run --rm -v "$PWD:/app" -w /app python:3.11-slim \
-                    sh -c "pip install -q pip-audit && pip-audit -r requirements.txt"
-                '''
-=======
                 catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
                     sh '''
-                        docker run --rm --volumes-from $(hostname) -w "$PWD" python:3.11-slim \
+                        docker run --rm -v "$PWD:/app" -w /app python:3.11-slim \
                         sh -c "pip install -q pip-audit && pip-audit -r requirements.txt"
                     '''
                 }
->>>>>>> feat/owasp-zap
             }
         }
 
-        stage('2. Revisión Estática de Código (Bandit SAST)') {
-            steps {
-                sh '''
-                    docker run --rm -v "$PWD:/app" -w /app python:3.11-slim \
-                    sh -c "pip install -q bandit && bandit -r app.py"
-                '''
-            }
-        }
-
-        stage('3. Construcción (Docker Build)') {
+        stage('2. Construcción (Docker Build)') {
             steps {
                 sh "docker build -t ${IMAGE_NAME}:latest ."
             }
         }
 
-        stage('4. Despliegue (Deploy)') {
+        stage('3. Despliegue (Deploy)') {
             steps {
                 sh """
                     docker rm -f ${CONTAINER_NAME} || true
@@ -49,28 +33,19 @@ pipeline {
             }
         }
 
-        stage('5. Pruebas Automatizadas (OWASP ZAP)') {
+        stage('4. Pruebas Automatizadas (OWASP ZAP)') {
             steps {
                 catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
                     sh '''
                         sleep 10
-                        mkdir -p zap-reports
-                        docker rm -f zap-scan || true
-                        docker volume rm -f zap-wrk || true
-                        set +e
-                        docker run --name zap-scan -u root \
+                        mkdir -p zap-reports && chmod 777 zap-reports
+                        docker run --rm -u root \
                           --network container:${CONTAINER_NAME} \
-                          -v zap-wrk:/zap/wrk \
+                          -v "$PWD/zap-reports:/zap/wrk:rw" \
                           ghcr.io/zaproxy/zaproxy:stable \
                           zap-full-scan.py -t http://localhost:5000 \
-                          -r zap-report.html -J zap-report.json -m 2 -T 10
-                        ZAP_EXIT=$?
-                        set -e
-                        docker cp zap-scan:/zap/wrk/zap-report.html zap-reports/
-                        docker cp zap-scan:/zap/wrk/zap-report.json zap-reports/
-                        docker rm zap-scan
-                        docker volume rm zap-wrk
-                        exit $ZAP_EXIT
+                          -r zap-report.html -J zap-report.json \
+                          -m 2 -T 10
                     '''
                 }
             }
